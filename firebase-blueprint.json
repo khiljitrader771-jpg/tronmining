@@ -1,0 +1,495 @@
+{
+  "entities": {
+    "UserVaultProfile": {
+      "title": "UserVaultProfile",
+      "description": "Authenticated operator profile and vault initialization state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the vault owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified operator email address.",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Operator display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "demoSeeded": {
+          "type": "boolean",
+          "description": "Whether initial sample fleet and vault data was seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vault profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vault profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "Trc20Wallet": {
+      "title": "Trc20Wallet",
+      "description": "TRON Mainnet TRC20 wallet (self-custody secp256k1 or watch-only) with cached on-chain snapshot and mining ledger balance.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "minLength": 34,
+          "maxLength": 34,
+          "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$"
+        },
+        "hexAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^41[0-9a-fA-F]{40}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["generated", "watched"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["primary_payout", "cold_reserve", "ops_gas", "custom"]
+        },
+        "encryptedOrLocalPrivKey": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "trxBalance": {
+          "type": "number"
+        },
+        "usdtBalance": {
+          "type": "number"
+        },
+        "bandwidthRemaining": {
+          "type": "number"
+        },
+        "bandwidthLimit": {
+          "type": "number"
+        },
+        "energyRemaining": {
+          "type": "number"
+        },
+        "energyLimit": {
+          "type": "number"
+        },
+        "activated": {
+          "type": "boolean"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "syncSource": {
+          "type": "string",
+          "enum": ["trongrid", "tronscan", "offline"]
+        },
+        "miningBalanceUsdt": {
+          "type": "number"
+        },
+        "totalSettledUsdt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "label",
+        "address",
+        "hexAddress",
+        "kind",
+        "role",
+        "createdAtIso",
+        "trxBalance",
+        "usdtBalance",
+        "bandwidthRemaining",
+        "bandwidthLimit",
+        "energyRemaining",
+        "energyLimit",
+        "activated",
+        "syncSource",
+        "miningBalanceUsdt",
+        "totalSettledUsdt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MiningServerNode": {
+      "title": "MiningServerNode",
+      "description": "Mining server cluster node connected to an assigned TRC20 payout wallet.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ipAddress": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 45
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["SHA-256", "EtHash", "Scrypt", "kHeavyHash", "RandomX"]
+        },
+        "hardwareModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["running", "paused", "maintenance"]
+        },
+        "powerProfile": {
+          "type": "string",
+          "enum": ["balanced", "overclock", "efficiency"]
+        },
+        "hashrate": {
+          "type": "number"
+        },
+        "hashrateUnit": {
+          "type": "string",
+          "enum": ["TH/s", "GH/s", "MH/s", "kH/s"]
+        },
+        "powerWatts": {
+          "type": "number"
+        },
+        "temperatureC": {
+          "type": "number"
+        },
+        "acceptedShares": {
+          "type": "number"
+        },
+        "rejectedShares": {
+          "type": "number"
+        },
+        "uptimeHours": {
+          "type": "number"
+        },
+        "dailyYieldUsdt": {
+          "type": "number"
+        },
+        "unpaidPoolUsdt": {
+          "type": "number"
+        },
+        "poolEndpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "assignedWalletId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "autoPayoutThresholdUsdt": {
+          "type": "number"
+        },
+        "lastShareAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "region",
+        "ipAddress",
+        "algorithm",
+        "hardwareModel",
+        "status",
+        "powerProfile",
+        "hashrate",
+        "hashrateUnit",
+        "powerWatts",
+        "temperatureC",
+        "acceptedShares",
+        "rejectedShares",
+        "uptimeHours",
+        "dailyYieldUsdt",
+        "unpaidPoolUsdt",
+        "poolEndpoint",
+        "assignedWalletId",
+        "autoPayoutThresholdUsdt",
+        "lastShareAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PayoutRule": {
+      "title": "PayoutRule",
+      "description": "Automated TRC20 pool payout split and threshold configuration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "triggerMode": {
+          "type": "string",
+          "enum": ["threshold", "daily_utc"]
+        },
+        "thresholdUsdt": {
+          "type": "number"
+        },
+        "minTrxGasReserve": {
+          "type": "number"
+        },
+        "allocations": {
+          "type": "array",
+          "description": "Bounded list of up to 10 wallet allocation split entries."
+        },
+        "lastExecutedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "enabled",
+        "triggerMode",
+        "thresholdUsdt",
+        "minTrxGasReserve",
+        "allocations",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Immutable USDT-TRC20 settlement, transfer, or on-chain synced ledger record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "txHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[0-9a-fA-F]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "type": {
+          "type": "string",
+          "enum": ["pool_settlement", "trc20_transfer", "onchain_inflow", "onchain_outflow"]
+        },
+        "token": {
+          "type": "string",
+          "enum": ["USDT-TRC20", "TRX"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "feeTrx": {
+          "type": "number"
+        },
+        "energyUsed": {
+          "type": "number"
+        },
+        "fromAddress": {
+          "type": "string",
+          "minLength": 34,
+          "maxLength": 34,
+          "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$"
+        },
+        "toAddress": {
+          "type": "string",
+          "minLength": 34,
+          "maxLength": 34,
+          "pattern": "^T[1-9A-HJ-NP-Za-km-z]{33}$"
+        },
+        "walletId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "pending", "simulated"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "txHash",
+        "timestamp",
+        "type",
+        "token",
+        "amount",
+        "feeTrx",
+        "energyUsed",
+        "fromAddress",
+        "toAddress",
+        "status",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserVaultProfile"
+      },
+      "description": "Private operator profile and vault seed status, strictly isolated to the owning authenticated user."
+    },
+    "/users/{userId}/wallets/{walletId}": {
+      "schema": {
+        "$ref": "#/entities/Trc20Wallet"
+      },
+      "description": "User-owned TRC20 wallets (generated or watched) with cached TRON mainnet telemetry and mining vault balances."
+    },
+    "/users/{userId}/servers/{serverId}": {
+      "schema": {
+        "$ref": "#/entities/MiningServerNode"
+      },
+      "description": "User-owned mining server nodes linked to a target TRC20 wallet."
+    },
+    "/users/{userId}/payoutRules/{ruleId}": {
+      "schema": {
+        "$ref": "#/entities/PayoutRule"
+      },
+      "description": "Automated TRC20 payout split rules belonging to the user."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": {
+        "$ref": "#/entities/LedgerTransaction"
+      },
+      "description": "Immutable TRC20 ledger transactions belonging to the user."
+    }
+  }
+}

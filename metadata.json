@@ -1,0 +1,6 @@
+{
+  "name": "Remix Remix Remix TronRig Vault — TRC20 Mining Server Wallet",
+  "description": "Mining server management console and TRC20 (TRON) wallet for tracking hashrate, managing payout nodes, inspecting live on-chain USDT-TRC20 balances, and executing payouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

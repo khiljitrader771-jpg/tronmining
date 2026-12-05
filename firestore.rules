@@ -1,0 +1,377 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTronAddr(addr) {
+      return addr is string && addr.size() == 34 && addr.matches('^T[1-9A-HJ-NP-Za-km-z]{33}$');
+    }
+
+    function isValidHexAddr(addr) {
+      return addr is string && addr.size() == 42 && addr.matches('^41[0-9a-fA-F]{40}$');
+    }
+
+    function isValidIsoStr(s) {
+      return s is string && s.size() >= 10 && s.size() <= 40;
+    }
+
+    function userDocExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userDocExistsAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function walletExistsAfter(userId, walletId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/wallets/$(walletId));
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 256
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWallet(data, userId, walletId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'label', 'address', 'hexAddress', 'kind', 'role',
+          'createdAtIso', 'trxBalance', 'usdtBalance', 'bandwidthRemaining',
+          'bandwidthLimit', 'energyRemaining', 'energyLimit', 'activated',
+          'syncSource', 'miningBalanceUsdt', 'totalSettledUsdt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'label', 'address', 'hexAddress', 'kind', 'role',
+          'encryptedOrLocalPrivKey', 'createdAtIso', 'trxBalance', 'usdtBalance',
+          'bandwidthRemaining', 'bandwidthLimit', 'energyRemaining', 'energyLimit',
+          'activated', 'lastSyncedAt', 'syncSource', 'miningBalanceUsdt',
+          'totalSettledUsdt', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id) && data.id == walletId
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && isValidTronAddr(data.address)
+        && isValidHexAddr(data.hexAddress)
+        && data.kind is string && data.kind in ['generated', 'watched']
+        && data.role is string && data.role in ['primary_payout', 'cold_reserve', 'ops_gas', 'custom']
+        && (!data.keys().hasAny(['encryptedOrLocalPrivKey']) || (data.encryptedOrLocalPrivKey is string && data.encryptedOrLocalPrivKey.size() == 64 && data.encryptedOrLocalPrivKey.matches('^[0-9a-fA-F]{64}$')))
+        && isValidIsoStr(data.createdAtIso)
+        && data.trxBalance is number && data.trxBalance >= 0
+        && data.usdtBalance is number && data.usdtBalance >= 0
+        && data.bandwidthRemaining is number && data.bandwidthRemaining >= 0
+        && data.bandwidthLimit is number && data.bandwidthLimit >= 0
+        && data.energyRemaining is number && data.energyRemaining >= 0
+        && data.energyLimit is number && data.energyLimit >= 0
+        && data.activated is bool
+        && (!data.keys().hasAny(['lastSyncedAt']) || data.lastSyncedAt == null || isValidIsoStr(data.lastSyncedAt))
+        && data.syncSource is string && data.syncSource in ['trongrid', 'tronscan', 'offline']
+        && data.miningBalanceUsdt is number && data.miningBalanceUsdt >= 0
+        && data.totalSettledUsdt is number && data.totalSettledUsdt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServer(data, userId, serverId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'region', 'ipAddress', 'algorithm', 'hardwareModel',
+          'status', 'powerProfile', 'hashrate', 'hashrateUnit', 'powerWatts',
+          'temperatureC', 'acceptedShares', 'rejectedShares', 'uptimeHours',
+          'dailyYieldUsdt', 'unpaidPoolUsdt', 'poolEndpoint', 'assignedWalletId',
+          'autoPayoutThresholdUsdt', 'lastShareAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'region', 'ipAddress', 'algorithm', 'hardwareModel',
+          'status', 'powerProfile', 'hashrate', 'hashrateUnit', 'powerWatts',
+          'temperatureC', 'acceptedShares', 'rejectedShares', 'uptimeHours',
+          'dailyYieldUsdt', 'unpaidPoolUsdt', 'poolEndpoint', 'assignedWalletId',
+          'autoPayoutThresholdUsdt', 'lastShareAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id) && data.id == serverId
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.ipAddress is string && data.ipAddress.size() >= 7 && data.ipAddress.size() <= 45
+        && data.algorithm is string && data.algorithm in ['SHA-256', 'EtHash', 'Scrypt', 'kHeavyHash', 'RandomX']
+        && data.hardwareModel is string && data.hardwareModel.size() >= 1 && data.hardwareModel.size() <= 100
+        && data.status is string && data.status in ['running', 'paused', 'maintenance']
+        && data.powerProfile is string && data.powerProfile in ['balanced', 'overclock', 'efficiency']
+        && data.hashrate is number && data.hashrate >= 0
+        && data.hashrateUnit is string && data.hashrateUnit in ['TH/s', 'GH/s', 'MH/s', 'kH/s']
+        && data.powerWatts is number && data.powerWatts >= 0
+        && data.temperatureC is number && data.temperatureC >= 0 && data.temperatureC <= 150
+        && data.acceptedShares is number && data.acceptedShares >= 0
+        && data.rejectedShares is number && data.rejectedShares >= 0
+        && data.uptimeHours is number && data.uptimeHours >= 0
+        && data.dailyYieldUsdt is number && data.dailyYieldUsdt >= 0
+        && data.unpaidPoolUsdt is number && data.unpaidPoolUsdt >= 0
+        && data.poolEndpoint is string && data.poolEndpoint.size() >= 1 && data.poolEndpoint.size() <= 160
+        && isValidShortId(data.assignedWalletId)
+        && data.autoPayoutThresholdUsdt is number && data.autoPayoutThresholdUsdt >= 5
+        && isValidIsoStr(data.lastShareAt)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllocationItem(item) {
+      return item is map
+        && item.keys().hasAll(['walletId', 'percentage'])
+        && item.keys().hasOnly(['walletId', 'percentage'])
+        && isValidShortId(item.walletId)
+        && item.percentage is number && item.percentage > 0 && item.percentage <= 100;
+    }
+
+    function isValidPayoutRule(data, userId, ruleId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'enabled', 'triggerMode', 'thresholdUsdt',
+          'minTrxGasReserve', 'allocations', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'enabled', 'triggerMode', 'thresholdUsdt',
+          'minTrxGasReserve', 'allocations', 'lastExecutedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.id) && data.id == ruleId
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.enabled is bool
+        && data.triggerMode is string && data.triggerMode in ['threshold', 'daily_utc']
+        && data.thresholdUsdt is number && data.thresholdUsdt >= 1
+        && data.minTrxGasReserve is number && data.minTrxGasReserve >= 0
+        && data.allocations is list && data.allocations.size() >= 1 && data.allocations.size() <= 10
+        && isValidAllocationItem(data.allocations[0])
+        && (!data.keys().hasAny(['lastExecutedAt']) || data.lastExecutedAt == null || isValidIsoStr(data.lastExecutedAt))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'txHash', 'timestamp', 'type', 'token', 'amount',
+          'feeTrx', 'energyUsed', 'fromAddress', 'toAddress', 'status', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'txHash', 'timestamp', 'type', 'token', 'amount',
+          'feeTrx', 'energyUsed', 'fromAddress', 'toAddress', 'walletId', 'serverId',
+          'status', 'note', 'createdAt'
+        ])
+        && isValidId(data.id) && data.id == txId
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.txHash is string && data.txHash.size() >= 16 && data.txHash.size() <= 128 && data.txHash.matches('^[0-9a-fA-F]+$')
+        && isValidIsoStr(data.timestamp)
+        && data.type is string && data.type in ['pool_settlement', 'trc20_transfer', 'onchain_inflow', 'onchain_outflow']
+        && data.token is string && data.token in ['USDT-TRC20', 'TRX']
+        && data.amount is number && data.amount >= 0
+        && data.feeTrx is number && data.feeTrx >= 0
+        && data.energyUsed is number && data.energyUsed >= 0
+        && isValidTronAddr(data.fromAddress)
+        && isValidTronAddr(data.toAddress)
+        && (!data.keys().hasAny(['walletId']) || isValidShortId(data.walletId))
+        && (!data.keys().hasAny(['serverId']) || isValidShortId(data.serverId))
+        && data.status is string && data.status in ['confirmed', 'pending', 'simulated']
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().demoSeeded == false || incoming().demoSeeded == true)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'demoSeeded', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Wallets Subcollection
+      match /wallets/{walletId} {
+        allow get: if isValidId(userId) && isValidShortId(walletId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidShortId(walletId)
+          && isOwner(userId)
+          && isValidWallet(incoming(), userId, walletId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (userDocExists(userId) || userDocExistsAfter(userId));
+
+        allow update: if isValidId(userId)
+          && isValidShortId(walletId)
+          && isOwner(userId)
+          && isValidWallet(incoming(), userId, walletId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().address == existing().address
+          && incoming().hexAddress == existing().hexAddress
+          && incoming().kind == existing().kind
+          && incoming().createdAtIso == existing().createdAtIso
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Sync live on-chain snapshot from TronGrid/TronScan
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'trxBalance', 'usdtBalance', 'bandwidthRemaining', 'bandwidthLimit',
+              'energyRemaining', 'energyLimit', 'activated', 'lastSyncedAt',
+              'syncSource', 'updatedAt'
+            ]) ||
+            // Action 2: Settle pool payout, deposit, or transfer USDT-TRC20
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'miningBalanceUsdt', 'totalSettledUsdt', 'updatedAt'
+            ]) ||
+            // Action 3: Update label or role metadata
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'label', 'role', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidShortId(walletId) && isOwner(userId);
+      }
+
+      // Mining Servers Subcollection
+      match /servers/{serverId} {
+        allow get: if isValidId(userId) && isValidShortId(serverId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidShortId(serverId)
+          && isOwner(userId)
+          && isValidServer(incoming(), userId, serverId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (userDocExists(userId) || userDocExistsAfter(userId))
+          && walletExistsAfter(userId, incoming().assignedWalletId);
+
+        allow update: if isValidId(userId)
+          && isValidShortId(serverId)
+          && isOwner(userId)
+          && isValidServer(incoming(), userId, serverId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Update status, power profile, wallet routing, or payout threshold
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'powerProfile', 'hashrate', 'powerWatts',
+                'temperatureC', 'dailyYieldUsdt', 'assignedWalletId',
+                'autoPayoutThresholdUsdt', 'lastShareAt', 'updatedAt'
+              ]) &&
+              walletExistsAfter(userId, incoming().assignedWalletId)
+            ) ||
+            // Action 2: Sweep unpaid pool USDT to wallet
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'unpaidPoolUsdt', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidShortId(serverId) && isOwner(userId);
+      }
+
+      // Payout Rules Subcollection
+      match /payoutRules/{ruleId} {
+        allow get: if isValidId(userId) && isValidShortId(ruleId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidShortId(ruleId)
+          && isOwner(userId)
+          && isValidPayoutRule(incoming(), userId, ruleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (userDocExists(userId) || userDocExistsAfter(userId));
+
+        allow update: if isValidId(userId)
+          && isValidShortId(ruleId)
+          && isOwner(userId)
+          && isValidPayoutRule(incoming(), userId, ruleId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'lastExecutedAt', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidShortId(ruleId) && isOwner(userId);
+      }
+
+      // Transactions Subcollection (Immutable Confirmed Ledger)
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().createdAt == request.time
+          && (userDocExists(userId) || userDocExistsAfter(userId));
+
+        // Confirmed ledger entries are terminal; pending entries may only confirm
+        allow update: if isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && existing().status != 'confirmed'
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().txHash == existing().txHash
+          && incoming().amount == existing().amount
+          && incoming().fromAddress == existing().fromAddress
+          && incoming().toAddress == existing().toAddress
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note']);
+
+        allow delete: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+    }
+  }
+}
